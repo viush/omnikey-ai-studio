@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OmniKey AI Studio</title>
+  <link rel="stylesheet" href="../../node_modules/highlight.js/styles/github-dark.min.css" id="hljs-theme" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <span class="brand-icon">✦</span>
+          <span class="brand-name">OmniKey AI</span>
+        </div>
+        <button class="btn btn-primary btn-sm" id="new-chat-btn" title="New Chat (Ctrl+N)">+ New Chat</button>
+      </div>
+
+      <div class="sidebar-search">
+        <input type="text" id="chat-search" placeholder="Search conversations..." />
+      </div>
+
+      <div class="chat-list" id="chat-list"></div>
+
+      <div class="sidebar-footer">
+        <button class="sidebar-action" id="open-providers-btn">
+          <span>🔑 Providers & API Keys</span>
+          <span class="badge" id="keys-count-badge">0</span>
+        </button>
+        <button class="sidebar-action" id="open-presets-btn">
+          <span>⚙️ System Prompts & Presets</span>
+        </button>
+        <button class="sidebar-action" id="open-updates-btn">
+          <span>🔄 App Updates</span>
+          <span class="badge" id="app-version-badge">v1.0.0</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-area">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="toggle-sidebar-btn" title="Toggle Sidebar">☰</button>
+          <div class="selector-group">
+            <select id="provider-select" title="AI Provider"></select>
+            <div class="model-combo">
+              <input type="text" id="model-input" list="model-datalist" placeholder="Model ID..." title="Model ID (select or type custom)" />
+              <datalist id="model-datalist"></datalist>
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button class="pill-btn" id="agent-mode-btn" title="Allow AI to run commands & edit files on your PC">
+            🤖 Agent: <span id="agent-mode-label">OFF</span>
+          </button>
+          <label class="auto-run-toggle hidden" id="auto-run-wrap" title="Run commands without asking each time">
+            <input type="checkbox" id="agent-auto-approve" />
+            <span>Auto-run</span>
+          </label>
+          <select id="preset-select" title="System Prompt Preset"></select>
+          <button class="pill-btn" id="params-toggle-btn" title="Model Parameters">
+            Temp: <span id="temp-display">0.7</span>
+          </button>
+          <button class="icon-btn" id="theme-toggle-btn" title="Toggle Light/Dark Theme">🌙</button>
+        </div>
+      </header>
+
+      <!-- Parameters Popover -->
+      <div class="params-bar hidden" id="params-bar">
+        <div class="param-item">
+          <label>Temperature: <strong id="temp-val">0.7</strong></label>
+          <input type="range" id="temp-slider" min="0" max="2" step="0.1" value="0.7" />
+        </div>
+        <div class="param-item">
+          <label>Max Tokens (0 = auto):</label>
+          <input type="number" id="max-tokens-input" min="0" max="128000" step="256" value="0" />
+        </div>
+        <div class="param-item param-wide">
+          <label>Chat System Prompt:</label>
+          <input type="text" id="chat-system-prompt" placeholder="Optional override for this chat..." />
+        </div>
+      </div>
+
+      <!-- Update Banner -->
+      <div class="update-banner hidden" id="update-banner">
+        <span id="update-banner-text">Update available</span>
+        <button class="btn btn-primary btn-sm hidden" id="update-install-btn">Restart & Install</button>
+      </div>
+
+      <!-- Messages -->
+      <section class="chat-messages" id="chat-messages">
+        <div class="empty-state" id="empty-state">
+          <div class="empty-logo">✦</div>
+          <h1>OmniKey AI Studio</h1>
+          <p class="empty-sub">Use your own API keys across OpenAI, Google Gemini, Anthropic Claude, OpenRouter, Groq, DeepSeek, Ollama, or any custom endpoint.</p>
+          <div class="setup-banner hidden" id="setup-banner">
+            <span>No API key configured for the selected provider yet.</span>
+            <button class="btn btn-primary btn-sm" id="banner-add-key-btn">Configure API Key</button>
+          </div>
+          <div class="starter-grid">
+            <button class="starter-card" data-prompt="Explain how async/await works under the hood with a clear example.">
+              <strong>Explain a concept</strong>
+              <span>Async/await under the hood</span>
+            </button>
+            <button class="starter-card" data-prompt="Write a clean Python script to batch-rename files in a folder by date.">
+              <strong>Write code</strong>
+              <span>Python file batch-renamer</span>
+            </button>
+            <button class="starter-card" data-prompt="Review my architecture idea and point out potential bottlenecks or edge cases: ">
+              <strong>Brainstorm & review</strong>
+              <span>Architecture & edge cases</span>
+            </button>
+            <button class="starter-card" data-prompt="Summarize the key points from the attached file and list action items.">
+              <strong>Analyze files</strong>
+              <span>Attach code, docs, or images</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Drop Overlay -->
+      <div class="drop-overlay hidden" id="drop-overlay">
+        <div class="drop-box">Drop images or text/code files to attach</div>
+      </div>
+
+      <!-- Composer -->
+      <footer class="composer-wrap">
+        <div class="attachment-strip hidden" id="attachment-strip"></div>
+        <div class="composer">
+          <button class="icon-btn attach-btn" id="attach-btn" title="Attach images or files">📎</button>
+          <textarea id="prompt-input" rows="1" placeholder="Message AI... (Enter to send, Shift+Enter for new line, Ctrl+V to paste image)"></textarea>
+          <button class="btn btn-primary send-btn" id="send-btn">Send</button>
+          <button class="btn btn-danger send-btn hidden" id="stop-btn">Stop</button>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Providers & Keys Modal -->
+  <div class="modal-backdrop hidden" id="providers-modal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2>Providers & Custom APIs</h2>
+        <button class="icon-btn" data-close="providers-modal">✕</button>
+      </div>
+      <div class="modal-body modal-split">
+        <div class="modal-sidebar">
+          <button class="btn btn-primary btn-sm full-width" id="add-custom-provider-btn">+ Add Custom Provider</button>
+          <div class="provider-list" id="provider-list"></div>
+        </div>
+        <div class="modal-form" id="provider-form">
+          <div class="form-group">
+            <label>Display Name</label>
+            <input type="text" id="prov-name" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>API Protocol Format</label>
+              <select id="prov-format">
+                <option value="openai">OpenAI-Compatible (/chat/completions)</option>
+                <option value="gemini">Google Gemini (streamGenerateContent)</option>
+                <option value="anthropic">Anthropic Claude (/messages)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Default Model</label>
+              <input type="text" id="prov-default-model" placeholder="e.g. gpt-4o-mini" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Base URL</label>
+            <input type="text" id="prov-base-url" placeholder="https://api.openai.com/v1" />
+          </div>
+          <div class="form-group">
+            <label>API Key</label>
+            <div class="input-with-btn">
+              <input type="password" id="prov-api-key" placeholder="sk-... (stored locally on your device)" />
+              <button class="btn btn-ghost btn-sm" id="toggle-key-vis-btn" type="button">Show</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Models (comma-separated, or fetch from API)</label>
+            <div class="input-with-btn">
+              <input type="text" id="prov-models" placeholder="model-1, model-2" />
+              <button class="btn btn-ghost btn-sm" id="fetch-models-btn" type="button">Fetch Models</button>
+            </div>
+            <small class="hint" id="fetch-models-status"></small>
+          </div>
+          <div class="form-group">
+            <label>Custom Headers (optional JSON)</label>
+            <input type="text" id="prov-headers" placeholder='{"X-Custom-Header": "value"}' />
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-danger btn-sm hidden" id="delete-provider-btn" type="button">Delete Provider</button>
+            <div class="spacer"></div>
+            <button class="btn btn-primary" id="save-provider-btn" type="button">Save Provider</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Presets Modal -->
+  <div class="modal-backdrop hidden" id="presets-modal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2>System Prompts & Presets</h2>
+        <button class="icon-btn" data-close="presets-modal">✕</button>
+      </div>
+      <div class="modal-body modal-split">
+        <div class="modal-sidebar">
+          <button class="btn btn-primary btn-sm full-width" id="add-preset-btn">+ New Preset</button>
+          <div class="provider-list" id="preset-list"></div>
+        </div>
+        <div class="modal-form">
+          <div class="form-group">
+            <label>Preset Name</label>
+            <input type="text" id="preset-name" />
+          </div>
+          <div class="form-group">
+            <label>Temperature (0.0 – 2.0)</label>
+            <input type="number" id="preset-temp" min="0" max="2" step="0.1" value="0.7" />
+          </div>
+          <div class="form-group">
+            <label>System Prompt</label>
+            <textarea id="preset-prompt" rows="8" placeholder="You are a helpful AI assistant..."></textarea>
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-danger btn-sm hidden" id="delete-preset-btn" type="button">Delete Preset</button>
+            <div class="spacer"></div>
+            <button class="btn btn-primary" id="save-preset-btn" type="button">Save Preset</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Updates Modal -->
+  <div class="modal-backdrop hidden" id="updates-modal">
+    <div class="modal" style="width: 520px;">
+      <div class="modal-header">
+        <h2>App Updates</h2>
+        <button class="icon-btn" data-close="updates-modal">✕</button>
+      </div>
+      <div class="modal-form">
+        <div class="form-group">
+          <label>Current Version</label>
+          <div id="updates-current-version" style="font-size: 14px; font-weight: 600;">v1.0.0</div>
+        </div>
+        <div class="form-group">
+          <label>Update Feed URL (optional — GitHub Releases or generic server hosting latest.yml)</label>
+          <input type="text" id="update-feed-url" placeholder="https://your-server.com/updates/ or leave blank for built-in GitHub config" />
+          <small class="hint">When you ship a new build with <code>latest.yml</code> + installer <code>.exe</code> to this URL, the app downloads and installs it automatically.</small>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <div id="updates-status-text" class="hint" style="font-size: 13px;">Ready to check for updates.</div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-ghost" id="save-update-url-btn" type="button">Save URL</button>
+          <div class="spacer"></div>
+          <button class="btn btn-primary" id="check-updates-btn" type="button">Check for Updates</button>
+          <button class="btn btn-primary hidden" id="modal-install-update-btn" type="button">Restart & Install</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../node_modules/marked/lib/marked.umd.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
